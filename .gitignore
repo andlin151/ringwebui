@@ -1,0 +1,30 @@
+# Node
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Parser generado por Jison (regenerable con `npm run build:parser`)
+src/grammar/parser.js
+src/grammar/parser.js.map
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env.*.local

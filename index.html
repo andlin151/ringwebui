@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ring Simulator (web)</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f4f4f4;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    header {
+      background: #333;
+      color: #fff;
+      padding: 6px 12px;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 14px; font-weight: 500; }
+    header label { font-size: 12px; display: flex; gap: 6px; align-items: center; }
+    header select { font-size: 12px; padding: 2px 4px; }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 6px;
+      padding: 6px;
+    }
+    #canvas-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      gap: 6px;
+    }
+    #canvas-wrap {
+      flex: 1;
+      min-height: 0;
+      background: #fff8c4;
+      border: 1px solid #999;
+      overflow: hidden;
+    }
+    #canvas-wrap svg { width: 100%; height: 100%; display: block; }
+
+    aside {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+      min-width: 0;
+    }
+    .panel {
+      background: #fff;
+      border: 1px solid #bbb;
+      padding: 6px 8px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .panel.flex { flex: 1; min-height: 0; }
+    .panel h2 {
+      margin: 0 0 4px;
+      font-size: 12px;
+      font-weight: 600;
+      border-bottom: 1px solid #ddd;
+      padding-bottom: 2px;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+    }
+    .panel pre {
+      margin: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      white-space: pre-wrap;
+      overflow: auto;
+      flex: 1;
+      min-height: 0;
+    }
+
+    button { padding: 4px 10px; font-size: 12px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .controls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 4px 6px;
+      background: #e8e8e8;
+      border: 1px solid #bbb;
+      flex: 0 0 auto;
+      align-items: center;
+      font-size: 12px;
+    }
+    .controls label { display: flex; gap: 4px; align-items: center; }
+    .controls select, .controls input { font-size: 12px; padding: 2px 4px; }
+    .legend {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 3px 6px;
+      font-size: 10px;
+      background: #f4f4f4;
+      border: 1px solid #ccc;
+      flex: 0 0 auto;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 3px; }
+    .legend .sw { display: inline-block; width: 10px; height: 10px; border: 1px solid #333; }
+
+    /* Editor + highlight overlay.  El overlay es un div absoluto con texto
+       transparente y un bloque de color detrás de la línea actual.
+       Ambos usan las mismas métricas tipográficas para alinearse al pixel. */
+    .editor-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border: 1px solid #ddd;
+      background: #fff;
+      overflow: hidden;
+    }
+    #highlight-layer, #editor {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      padding: 4px;
+      box-sizing: border-box;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow: auto;
+    }
+    #highlight-layer {
+      color: transparent;
+      pointer-events: none;
+      z-index: 0;
+      scrollbar-width: none;
+    }
+    #highlight-layer::-webkit-scrollbar { display: none; }
+    #highlight-layer > div { min-height: 1em; }
+    #highlight-layer > div.current {
+      background: #fff0a6;
+      box-shadow: inset 2px 0 0 #e0a000;
+    }
+    #editor {
+      background: transparent;
+      border: none;
+      resize: none;
+      z-index: 1;
+      color: #222;
+      outline: none;
+    }
+    #editor:focus { outline: none; }
+
+    @media (max-width: 880px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+      aside { max-height: 45vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Process Ring Simulator</h1>
+    <label>Program:
+      <select id="program-select"></select>
+    </label>
+    <label>nprocs: <input id="nprocs" type="number" min="1" max="32" value="5" style="width:50px" /></label>
+    <label><input id="show-fd" type="checkbox" /> FD arrows</label>
+    <label><input id="show-parent" type="checkbox" /> Parent arrows</label>
+    <span id="status" style="margin-left:auto;color:#aac"></span>
+  </header>
+
+  <main>
+    <div id="canvas-col">
+      <div id="canvas-wrap">
+        <svg id="canvas" viewBox="0 0 800 520" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+      <div class="controls">
+        <button id="btn-step">Step</button>
+        <button id="btn-run">Run Until Done</button>
+        <button id="btn-reset">Reset</button>
+        <label>Delay <input id="delay" type="range" min="0" max="800" value="200" style="width:100px" /> <span id="delay-val">200</span>ms</label>
+      </div>
+      <div class="controls">
+        <label>After fork:
+          <select id="fork-policy">
+            <option value="parent" selected>parent</option>
+            <option value="child">child</option>
+            <option value="either">either</option>
+            <option value="random">random</option>
+          </select>
+        </label>
+        <label>Choose process:
+          <select id="choose-proc">
+            <option value="FCFS" selected>FCFS</option>
+            <option value="Next">Next</option>
+            <option value="Random">Random</option>
+          </select>
+        </label>
+        <label>Scheduling:
+          <select id="sched-mode">
+            <option value="nopreempt" selected>nopreempt</option>
+            <option value="RR">RR</option>
+            <option value="Random">Random</option>
+          </select>
+        </label>
+        <label id="quantum-wrap">Quantum: <input id="quantum" type="number" min="1" value="1" style="width:50px" /></label>
+      </div>
+      <div class="legend">
+        <span><span class="sw" style="background:#fff;border-color:#c33"></span> running</span>
+        <span><span class="sw" style="background:#fff;border-color:#2a7"></span> ready</span>
+        <span><span class="sw" style="background:#e0f0ff;border-color:#26a"></span> blocked-read</span>
+        <span><span class="sw" style="background:#e8e0ff;border-color:#63a"></span> blocked-sem</span>
+        <span><span class="sw" style="background:#fff0d0;border-color:#c80"></span> waiting-child</span>
+        <span><span class="sw" style="background:#ddd;border-color:#555"></span> zombie</span>
+        <span><span class="sw" style="background:#eee;border-color:#888"></span> done</span>
+      </div>
+    </div>
+
+    <aside>
+      <div class="panel flex" style="flex: 1 1 50%;">
+        <h2>Editor <button id="btn-compile" style="margin-left:auto;padding:2px 8px">Parse &amp; Load</button></h2>
+        <div class="editor-wrap">
+          <div id="highlight-layer" aria-hidden="true"></div>
+          <textarea id="editor" spellcheck="false"></textarea>
+        </div>
+        <div id="error-box" style="display:none;margin-top:4px;padding:4px 6px;background:#fee;border:1px solid #c44;color:#a22;font-size:11px;font-family:ui-monospace,monospace;white-space:pre-wrap"></div>
+      </div>
+      <div class="panel" style="flex:0 0 auto;max-height:25%">
+        <h2>Active: <span id="active-pid">—</span></h2>
+        <pre id="vars"></pre>
+      </div>
+      <div class="panel" style="flex:0 0 auto;max-height:25%">
+        <h2>Log</h2>
+        <pre id="log"></pre>
+      </div>
+    </aside>
+  </main>
+
+  <script src="dist/app.js"></script>
+</body>
+</html>
